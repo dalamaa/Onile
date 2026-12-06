@@ -25,7 +25,7 @@ forge test
 forge test --match-contract OnileArcadeForkTest --fork-url https://rpc.xlayer.tech -vv
 ```
 
-The frontend defaults to the deployed addresses. `.env.example` contains only public values. `npm run build` writes static assets to `dist/`; the app uses only a `/` page and `?ref=<reference>` invitation links (legacy `?match=<id>` links still work), so a free static host such as Netlify Drop can serve it without custom route rewrites. Do not upload `dist/` until publication is approved. Hosting account authentication and every mainnet wallet transaction remain operator actions. Do not share a wallet private key, seed phrase, keystore, `.env.local`, Foundry cache, or raw broadcast files.
+The frontend is already public at [onile-one.vercel.app](https://onile-one.vercel.app/). It defaults to the deployed addresses. `.env.example` contains only public values. `npm run build` writes static assets to `dist/`; the app uses the `/` page and query-string `?demo=1` and `?ref=<reference>` links (legacy `?match=<id>` links still work). Hosting account authentication and every mainnet wallet transaction remain operator actions. Do not share a wallet private key, seed phrase, keystore, `.env.local`, Foundry cache, or raw broadcast files.
 
 ## Minimum live demonstration actions
 

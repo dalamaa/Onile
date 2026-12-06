@@ -1,77 +1,149 @@
-# Onile
+# Onile — Our house. Your game.
 
-**How's your luck today?** Our house. Your game.
+**Live and playable on X Layer mainnet · Free demo credits · Direct wallet settlement when the transaction confirms**
 
-*Luck decides. Onile enforces.*
+In the Western world, you have the house or the bookmaker. Here in Nigeria, we have Onile.
 
-Onile is a mobile-first, two-friend vintage arcade for the TapeOut Accelerate hackathon. Luck decides; Onile enforces the agreed rules. Four simple games—Exact Guess, Closest Guess, Higher or Lower, and Dice Duel—let friends compete without years of practice or complex strategy. A player connects OKX Wallet, obtains valueless demo credits, challenges a friend, and the second player joins with the exact on-chain stake. Choices stay sealed through a 60-second submission window. X Layer records the match and settles directly to player wallets; existing TapeOut circuits are the deterministic referee, not the randomness source.
+From local snooker spots to friendly wagers, Onile is a familiar figure in our gaming culture — the one who oversees the game, enforces the rules and settles the outcome. We're bringing that familiar concept on-chain.
 
-This is a **live X Layer mainnet demonstration using valueless `otUSDT`**, not a real-money wagering product. The `BLOCKHASH_DEMO` randomness path is demonstration-grade, not production-grade fair randomness. Future real-money use would require a production randomness source, security review, and applicable regulatory compliance. Past outcomes do not predict future outcomes or make play a reliable way to earn money.
+But our Onile is different. It doesn't compete against the players. No favourites. No funny business. Just two friends, a game of luck and an impartial referee.
 
-## The problem and the four games
+**Luck. The one edge everyone has.** Ever had a friend who beats you at everything? Challenge them at something they can't practise.
 
-Friends should not have to trust a game host's private server to decide who won or whether the agreed payout happened. Onile puts escrow, deadlines, the referee result and payment on X Layer. The browser is the interface; TapeOut's existing circuits contribute to the authoritative deterministic decision. Randomness is a separate, explicitly demo-grade mechanism.
+[**Play Onile**](https://onile-one.vercel.app/) · [**Try the interactive demo — no wallet required**](https://onile-one.vercel.app/?demo=1)
 
-| Game | What the players do | Result |
+| At a glance | Onile |
+| --- | --- |
+| Category | Peer-to-peer social / Web3 gaming |
+| Network | X Layer mainnet · chain ID `196` |
+| Status | Live contracts and public website |
+| TapeOut | Existing on-chain logic circuits contribute to the authoritative game decision |
+| Games | Four games and counting |
+| Players | Two friends per match |
+| House model | 5% of the pot on wins and forfeits; no fee on draws or refunds |
+| Settlement | Direct token payouts in the settlement transaction; no separate withdrawal |
+| Hackathon credit | Valueless six-decimal `otUSDT` demo token, claimable from the faucet |
+| Judge routes | [Wallet-free simulation](https://onile-one.vercel.app/?demo=1) · [Genuine mainnet play](https://onile-one.vercel.app/) |
+| Code | [GitHub repository](https://github.com/dalamaa/Onile) |
+
+## Contents
+
+- [Why Onile](#why-onile)
+- [Four games and counting](#four-games-and-counting)
+- [How a match works](#how-a-match-works)
+- [TapeOut is the referee](#tapeout-is-the-referee)
+- [Architecture](#architecture)
+- [Live deployment and evidence](#live-deployment-and-evidence)
+- [Try it](#try-it)
+- [Business model and roadmap](#business-model-and-roadmap)
+- [Tests and local development](#tests-and-local-development)
+- [Trust boundaries and limitations](#trust-boundaries-and-limitations)
+
+## Why Onile
+
+Skill gaps can make friendly competition one-sided. Informal challenges can end in arguments about rules or payouts; opaque game servers ask players to trust the host. Onile offers simple games of luck, agreed stakes and deadlines, sealed choices, an inspectable referee and a permanent on-chain result. X Layer transfers the pot directly to wallets as part of settlement. **No withdrawal brouhaha.**
+
+The browser makes the experience approachable, but it cannot declare an official winner. The contract records the match, checks the reveals and calls TapeOut's existing circuits to decide ordinary game outcomes. **Luck decides. Onile enforces.**
+
+## Four games and counting
+
+| Game | Player action | Winning rule |
 | --- | --- | --- |
-| Exact Guess | Each secretly picks one number in a displayed range of ten. | A sole exact guess wins; otherwise draw. |
-| Closest Guess | Each secretly picks 1–100. | Closest to a hidden target wins; equal distances draw. |
-| Higher or Lower | Each predicts whether a hidden target is above or below 50. | A sole correct prediction wins; equal predictions or a target of 50 draw. |
-| Dice Duel | Neither player chooses a value; each gets an independent hidden die roll. | Higher roll wins; equal rolls draw. |
+| Exact Guess | Secretly pick one number in a displayed ten-number range. | A sole exact match wins; both or neither correct is a draw. |
+| Closest Guess | Secretly pick a number from 1 to 100. | Closest to the hidden target wins; equal distances draw. |
+| Higher or Lower | Predict above or below 50. | A sole correct prediction wins; target 50 or identical predictions draw. |
+| Dice Duel | Commit a readiness marker; players do **not** pick official dice values. | Two separately derived rolls from 1 to 6; higher wins, equal rolls draw. |
 
-Two players fund equal stakes. The minimum is `0.01 otUSDT`; a successful win or forfeit takes a disclosed 5% commission from the pot, while ordinary draws and refunds take none. For example, two `0.01` stakes form a `0.02` pot; the fee is `0.001` and the winner receives `0.019`. This illustrates a possible future business model, **not actual revenue or permission for real-money play**.
+Identical player choices draw where applicable. Invalid inputs cannot trigger a winner payout. The complete rules, including timeouts, are in [REFEREE_RULES.md](./REFEREE_RULES.md).
 
-## Verified deployment
+## How a match works
 
-| Contract | Address | Deployment transaction |
+**Challenge → Accept and match the stake → Start → Commit → Wait 60 seconds → Reveal → Record randomness → TapeOut rule evaluation → Settle.** Each on-chain action requires an explicit wallet transaction; settlement is not an unattended background service.
+
+1. Both players connect separate OKX Wallet accounts on X Layer and claim free `otUSDT` credits. Player A approves the token if needed, creates the challenge, and deposits the first stake. The minimum is **0.01 otUSDT** (`10,000` base units).
+2. Player B opens the invitation `?ref=<code>`, reviews the immutable game and equal stake, approves if needed, then accepts and deposits. Either player starts the round. The share code reversibly represents a public on-chain match ID; it is **not** a secret or access control.
+3. Each player commits a hash of the match ID, round, wallet, game, choice and a random salt. Dice Duel commits a readiness marker, not a chosen roll. No choice can be revealed on-chain before the full **60-second** submission deadline, even if both commitments arrive early. The separate reveal window lasts two minutes; the contract checks each hash preimage.
+4. After both reveals, a player records the match-bound demo random seed when its future block is available. The contract derives the target or dice values; another transaction calls TapeOut-backed referee logic and atomically records the outcome and transfers tokens. The result, TapeOut inputs/outputs, rule version, processor, circuit IDs and payout are inspectable in the settlement receipt. **Onile has spoken. Verify for yourself.**
+
+If the opponent never joins, the creator can cancel after ten minutes. A sole submitter or revealer can claim a 5%-fee forfeit after the reveal deadline. If neither player reveals and the funded match is inactive for an hour, either can claim a fee-free refund. A failed referee or unavailable randomness has a separate fee-free refund path after its grace period. Details and eligibility are [specified here](./REFEREE_RULES.md). Ordinary draws return both original stakes with **zero house fee**.
+
+Unrevealed choice salts are kept in that browser's local storage, keyed by chain, match and wallet, so a refresh on the same device can resume. A different device cannot reconstruct an unrevealed salt from the blockchain. **Keep the original browser data until reveal, or risk forfeiture.** Completed matches and their transaction records are recovered from on-chain state, not browser memory.
+
+## TapeOut is the referee
+
+Onile reuses the [existing TapeOut processor](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF) at `0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF`. No new circuit or processor was fabricated. The deployed arcade calls four verified two-input circuits: **#1 AND, #2 OR, #3 NAND and #4 XOR**. Inputs are bit-packed, and every response must be a valid single Boolean byte. The [adapter](./contracts/TapeOutAdapter.sol) and [arcade referee](./contracts/OnileArcade.sol) compose those bits into seven-bit equality and comparison predicates.
+
+| Game | Solidity supplies | Authoritative TapeOut-dependent conditions |
 | --- | --- | --- |
-| OnileDemoUSDT | `0xcBD65969F6F6648A5A5e4736117F679D4e16be09` | [View transaction](https://www.okx.com/web3/explorer/xlayer/tx/0x0eb6b01c8e3889e38abc0300b8ae30a6d91ad5775eaba269de0342ef9241c261) |
-| OnileArcade | `0x4fA497006CC9552D28b6BA32e285E1fd7D03859d` | [View transaction](https://www.okx.com/web3/explorer/xlayer/tx/0x93416fc587fb6fd7b3eeb0b5f62d3dfe43393e2078d4313213394de1139f6ee3) |
-| Existing TapeOut processor | `0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF` | Reused; not deployed by Onile |
+| Exact Guess | Valid ten-number range, choices and random target. | Equality of each guess to target, identical-guess check, sole-correct/winner logic. |
+| Closest Guess | Input bounds and absolute-distance arithmetic. | Identical guesses, equal distances, seven-bit distance comparison. |
+| Higher or Lower | Choice bounds and target. | Target-equals-50, identical picks, target-vs-50 comparison and correctness. |
+| Dice Duel | Two contract-derived dice rolls and 1–6 validation. | Equal dice and seven-bit roll comparison. |
 
-Read-only RPC checks on chain 196 confirmed both successful deployment receipts, matching local runtime bytecode (with arcade immutables masked), token and processor wiring, deployer/fee recipient `0x414d8b4f60017f88a70785b4da8238acd8569c29`, 500 basis-point commission, and zero-address demo randomness source. **Explorer source-code verification is separate and has not been established.** On 2026-12-06, `nextMatchId` was `3`; public match 2 was a settled Exact Guess draw. Its real [settlement transaction](https://www.okx.com/web3/explorer/xlayer/tx/0x06a3784475420764a4e1e4ecae4283cd3674ba14f6d8557970c301d4682e4496) emitted `MatchSettled` with target 38, choices 36 and 40, a 20,000-base-unit pot, no fee, and 10,000-base-unit refunds to each player.
+All four games use the active Boolean building blocks through composed predicates; this is not a decorative processor call after a JavaScript winner calculation. A test changes the mocked TapeOut output and observes the authoritative result change; another confirms processor failure prevents ordinary settlement and leaves the safe refund path. Circuit **#5 XOR_REF, #6 MAJORITY_3, #10 ANY_OF_3 and #13 TWO_BIT_ADDER** passed the live catalogue tests but are **not** called in gameplay. #4 is preferred over #5 because its verified standalone gas estimate was lower. See the [integration notes](./TAPEOUT_INTEGRATION.md) and [live circuit verification report](./reports/TAPEOUT_VERIFICATION_REPORT.md).
 
-## Run locally
+TapeOut evaluates deterministic rules; **it does not generate randomness**. The contract handles authenticated match state, timestamps, escrow, range checks, absolute differences and transfers. If a required TapeOut call fails or returns malformed data, ordinary winner settlement reverts. Forfeits and timeout refunds follow contract state/deadline rules rather than pretending a circuit judged an unplayed round.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[Player A] --> UI[Onile React frontend]
+  B[Player B] --> UI
+  UI --> W[OKX Wallet approvals]
+  W --> C[OnileArcade on X Layer mainnet]
+  C --> T[otUSDT demo token / escrow]
+  C --> P[Existing TapeOut processor]
+  C --> R[On-chain result and events]
+  R --> A
+  R --> B
+  T --> A
+  T --> B
+```
+
+The frontend is static React/TypeScript/Vite with viem wallet and read-only chain access. `OnileArcade.sol` is the shared two-player state machine; `OnileDemoUSDT.sol` supplies valueless faucet credits. TapeOut evaluates the decisive logic, while the arcade records decisions and executes direct payouts/refunds in the same X Layer transaction. The contract emits `MatchSettled`, `MatchRefunded`, `MatchForfeited`, `RefereeEvaluated` and `TapeOutEvaluation` records as applicable. See [ARCHITECTURE.md](./ARCHITECTURE.md).
+
+## Live deployment and evidence
+
+**X Layer mainnet · chain ID 196.** Read-only RPC checks confirmed nonempty deployed bytecode, successful receipts and live match state. This is **deployed-bytecode evidence**, not a claim that source code is explorer-verified.
+
+| Component | Address / explorer | Genuine deployment transaction |
+| --- | --- | --- |
+| Onile Arcade | [`0x4fA497006CC9552D28b6BA32e285E1fd7D03859d`](https://www.okx.com/web3/explorer/xlayer/address/0x4fA497006CC9552D28b6BA32e285E1fd7D03859d) | [View deployment](https://www.okx.com/web3/explorer/xlayer/tx/0x93416fc587fb6fd7b3eeb0b5f62d3dfe43393e2078d4313213394de1139f6ee3) |
+| Onile demo token | [`0xcBD65969F6F6648A5A5e4736117F679D4e16be09`](https://www.okx.com/web3/explorer/xlayer/address/0xcBD65969F6F6648A5A5e4736117F679D4e16be09) | [View deployment](https://www.okx.com/web3/explorer/xlayer/tx/0x0eb6b01c8e3889e38abc0300b8ae30a6d91ad5775eaba269de0342ef9241c261) |
+| Reused TapeOut processor | [`0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF`](https://www.okx.com/web3/explorer/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF) | Existing infrastructure; not deployed by Onile |
+
+**Real completed mainnet match:** [Exact Guess match #2](https://onile-one.vercel.app/?ref=KDLECH43) has a successful [settlement transaction](https://www.okx.com/web3/explorer/xlayer/tx/0x06a3784475420764a4e1e4ecae4283cd3674ba14f6d8557970c301d4682e4496). The target was 38; the players revealed 36 and 40. It was a **draw**, so each received their original 10,000 base units (`0.01 otUSDT`), with **zero commission**. This proves a genuine on-chain draw settlement, **not** a live 95/5 winning payout. At the latest read-only check, match #1 was still an open lobby; no mainnet winning settlement was available to cite. [DEPLOYMENT.md](./DEPLOYMENT.md) contains further deployment evidence and indicative gas.
+
+## Try it
+
+**Option A — instant judge tour:** Open the [wallet-free interactive demo](https://onile-one.vercel.app/?demo=1), select any of the four games and play against the clearly labelled simulated opponent. It has fictional credits and a shorter local countdown. It **does not** connect a wallet, call TapeOut, settle on X Layer or generate a transaction ID.
+
+**Option B — genuine two-player mainnet match:** Open [Onile](https://onile-one.vercel.app/) in two separate OKX Wallet accounts. Switch both to X Layer mainnet, claim free `otUSDT`, and keep a small amount of **OKB for gas** in each wallet. Create a challenge with at least `0.01 otUSDT`; share the invite link; the second player accepts and matches the stake. Start, commit, wait for the 60-second countdown, reveal from the original browsers, then record randomness and settle when eligible. Open the real settlement TXID and **Verify result** to inspect the TapeOut trail. **No purchased USDT is needed.** Every transaction requires wallet approval; an allowance approval may also be needed.
+
+## Business model and roadmap
+
+The deployed contract implements a **5% house commission on the total pot** for wins and forfeits, irrespective of *which* friend wins. Two 50-credit stakes yield a 100-credit pot, 95 credits to the winner and 5 to the house. Draws return both 50-credit stakes; refunds are fee-free. Social invitations, rematches and mobile-first play make the concept repeatable, with room for more luck-based games. **The current valueless-token demonstration earns no monetary revenue and does not support real-money stakes.**
+
+Future commercial work requires production-grade verifiable randomness, further independent security review, applicable regulatory compliance and a smoother wallet transaction flow. More games and any monetary-value stakes are future possibilities, not current capabilities. The Nigerian cultural idea has global social-game appeal; no user, revenue or market-size claims are asserted here.
+
+## Tests and local development
+
+The latest regression run passed **6/6 frontend and referee tests**, **18/18 Foundry contract tests**, **5/5 explicit X Layer mainnet fork tests using the live TapeOut processor**, and the Vite production build. Contract tests cover all four game lifecycles, invalid inputs, premature reveals, draws, forfeits, refunds, fee math, double-settlement prevention, TapeOut output dependency and processor failure. The ordinary `forge test` run includes 5 fork-test functions that short-circuit without a fork; **only the explicit `--fork-url` command proves live-processor execution**. The build has a non-blocking large-chunk warning. None of these tests broadcast transactions. Browser simulations and mocked wallet tests are not proof of the installed OKX extension.
 
 ```bash
 npm ci
+npm test
+forge test
+forge test --match-contract OnileArcadeForkTest --fork-url https://rpc.xlayer.tech -vv
+npm run build
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173/` with OKX Wallet. The wallet-free interactive demo is at `http://127.0.0.1:5173/?demo=1`. The checked-in public address defaults point to the existing deployment; `.env.example` documents overrides. For local/fork testing run `npm test`, `forge test`, and `forge test --match-contract OnileArcadeForkTest --fork-url https://rpc.xlayer.tech -vv`. These do not broadcast transactions.
+Open `http://127.0.0.1:5173/` for the wallet flow or `http://127.0.0.1:5173/?demo=1` for the simulation. `.env.example` lists optional **public** overrides; the checked-in defaults target the existing deployment. Never place secrets in `VITE_` variables. `npm run build` produces static `dist/`; the public frontend is already hosted at [onile-one.vercel.app](https://onile-one.vercel.app/). Query-string routes (`?demo=1`, `?ref=…` and legacy `?match=…`) work on the root URL and survive refreshes. [DEMO_SCRIPT.md](./DEMO_SCRIPT.md) offers a short walkthrough.
 
-The wallet-free demo is also available from **Try a free demo** on the home page. It uses a simulated opponent, fictional credits, a six-second clock and local referee logic. It does not connect a wallet, call TapeOut, send a transaction or produce a settlement TXID. Select any game, accept the simulated challenge, make a choice where applicable, wait for the reveal and play again. It is a product preview—not evidence of a live result.
+## Trust boundaries and limitations
 
-## Playing and verifying
+The current `BLOCKHASH_DEMO` source is **demo-grade**. A future block hash and the contract's range-start derivation are not production-grade unpredictable or manipulation-resistant; once the relevant block exists, the target may be knowable before the reveal window closes. TapeOut cannot fix this randomness risk. Commitment secrets are browser-local until reveal; losing that browser data can cause a forfeit. Public challenge references are not private invitations. The site and wallet depend on public RPC availability; transactions, including faucet calls, require OKB gas and explicit approval. Explorer source-code verification and an independent security audit have **not** been established. Onile is not ready for real-money use.
 
-1. Each player connects a separate OKX Wallet on X Layer mainnet and calls the public demo-token faucet. A faucet call and every match action require explicit wallet approval and network fees in OKB.
-2. Player A chooses one of the four games and a stake of at least `0.01 otUSDT`. Player B opens the `?ref=<reference>` invitation link, reviews the game, challenger, exact stake, pot, fee, payout, and forfeiture terms read from the contract, then accepts or declines. The stake cannot be edited. Existing `?match=<id>` links still work. The eight-character reference reversibly encodes the public on-chain ID; it is not private or access control. Anyone can discover IDs via `getAllMatchIds` and join an unfunded open match. Token approval is requested only if existing allowance is insufficient.
-3. Either player starts the round. Both submit one sealed choice; official dice rolls are not player-selected. The contract rejects reveals before the full 60-second deadline. Reveals have a further two-minute window.
-4. Once both reveals and the future block are ready, a player records demo randomness and settles. The contract consumes TapeOut evaluations for the ordinary game result. A draw returns original stakes; a winning or forfeiture settlement charges 5% of the pot. Refunds carry no commission.
-5. Open the genuine settlement transaction and use **Verify result** to replay the rule evaluation against the TapeOut processor. Completed and in-progress matches are indexed on-chain by wallet; browser storage is only a local aid for an unrevealed commitment's secret salt.
-
-The choice and salt are saved in this browser's local storage under chain ID, match ID, and wallet address, then checked against the on-chain commitment when reopened. This survives refreshes and browser restarts on the same device. **Do not clear site data before revealing.** A different device cannot recover an unrevealed secret from the blockchain; a missed reveal can forfeit the stake. Separate commit and reveal transactions and manual post-deadline reveal remain necessary with the deployed contract and wallet-consent model. Recording randomness and settlement are separate on-chain calls. Invite links, completed results, and settlement records are cross-device.
-
-## Architecture and verification
-
-React, TypeScript and Vite provide a static mobile-first interface; viem reads X Layer and requests explicit OKX Wallet approvals. `OnileDemoUSDT.sol` supplies valueless six-decimal faucet credits. `OnileArcade.sol` stores two-player matches, commitments, deadlines, escrow and terminal results. Its `TapeOutAdapter.sol` composes verified existing processor circuits `#1` AND, `#2` OR, `#3` NAND and `#4` XOR to determine the ordinary game outcome. TapeOut is **not** the randomness source. On-chain `MatchSettled`, `MatchRefunded`, `MatchForfeited` and `TapeOutEvaluation` records make outcomes inspectable; the interface recovers match history from chain state and links genuine receipts to the X Layer explorer.
-
-The exact rules and timeout paths are in [REFEREE_RULES.md](./REFEREE_RULES.md). [TAPEOUT_INTEGRATION.md](./TAPEOUT_INTEGRATION.md) and the [live verification report](./reports/TAPEOUT_VERIFICATION_REPORT.md) document the processor and circuit evidence. [ARCHITECTURE.md](./ARCHITECTURE.md) describes the shared contract and trust boundaries. [DEPLOYMENT.md](./DEPLOYMENT.md) records deployment evidence and indicative gas. [DEMO_SCRIPT.md](./DEMO_SCRIPT.md) provides the judge walkthrough.
-
-## Verified checks and limits
-
-The most recent local regression before publication preparation passed 6/6 frontend/referee tests and 18/18 Foundry tests. An explicit X Layer mainnet fork run passed 5/5 processor lifecycle tests without broadcasting. Run the commands above to reproduce; ordinary `forge test` does not by itself establish a live fork connection. The production Vite build passes, with a non-blocking large-chunk warning.
-
-`BLOCKHASH_DEMO` can become knowable before reveal closes, so players or block producers may have influence; it is **not production-grade fairness**. Reveal choices and salts are retained in that browser's local storage until reveal and are not recoverable on another device. A lost secret can cause a forfeit. Challenge references are reversible public IDs, not access control. Players must individually approve faucet, funding, commitment, reveal, randomness-recording and settlement transactions as applicable; existing allowance can save an approval, but commit and reveal cannot be combined with the deployed architecture. Public RPC availability and wallet compatibility are external dependencies. Explorer source-code verification has not been established. No real-money readiness or security-audit certification is claimed.
-
-## Why this matters
-
-Onile demonstrates consumer-facing reuse of existing TapeOut computation infrastructure, not fabrication revenue. X Layer provides the shared state, inspectable transactions, and atomic payouts; OKX Wallet handles onboarding and transaction approval. A future commercial model could take the disclosed 5% win commission from peer-to-peer social play, regardless of which friend wins, but the current valueless-token demo is not revenue and does not enable real-money operation.
-
-## Roadmap and publication
-
-Before any production or real-money consideration: integrate verifiable on-chain randomness, commission an independent contract/security review, evaluate applicable regulation, and improve recoverability of unrevealed secrets without weakening commitment privacy. These are future work, not hackathon-MVP features.
-
-`npm run build` produces a static `dist/` directory. Invitation links (`?ref=` and legacy `?match=`) and the wallet-free demo (`?demo=1`) are query strings on `/`, so a basic free static host is sufficient. The default RPC, explorer and deployed addresses are public; **never put secrets in `VITE_` variables**, which Vite embeds into browser assets. Keep `.env.local`, Foundry caches, wallet files, raw broadcast data and generated builds out of Git. No public frontend URL is claimed yet.
-
-For the simplest free static publication after approval, run `npm ci` and `npm run build`, sign in to [Netlify Drop](https://app.netlify.com/drop), and drag the **`dist/` folder**, not the repository root, onto the deploy area. The built-in public X Layer configuration needs no environment variables. On the assigned HTTPS domain, check `/`, `/?demo=1`, and a genuine `/?ref=<reference>` link; refresh each URL, connect an existing OKX Wallet on chain 196, and inspect a genuine result's explorer link. This manual upload does not automatically publish future Git commits. Do not upload until public frontend hosting is approved.
+**Luck. The one skill you can't practise. Our house. Your game.**
