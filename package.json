@@ -1,0 +1,30 @@
+{
+  "name": "onile",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Onile — How's your luck today? Our house. Your game.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "tapeout:verify": "node scripts/verify-tapeout.mjs",
+    "test:referee": "node --test scripts/referee.test.mjs",
+    "test": "node --test scripts/*.test.mjs"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "viem": "^2.21.54",
+    "vite": "^6.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
+  }
+}

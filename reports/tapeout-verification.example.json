@@ -1,0 +1,13 @@
+{
+  "status": "verified",
+  "reason": "Read-only X Layer mainnet verification passed for all candidate truth tables. See TAPEOUT_VERIFICATION_REPORT.md for the checked-in summary.",
+  "rpcUrl": "https://rpc.xlayer.tech",
+  "expectedChainId": 196,
+  "processor": "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF",
+  "candidateCircuitIds": [1, 2, 3, 4, 5, 6, 10, 13],
+  "readOnlyOnly": true,
+  "chainId": 196,
+  "bytecodeLength": 295,
+  "nextId": 38,
+  "verifiedCircuitIds": [1, 2, 3, 4, 5, 6, 10, 13]
+}

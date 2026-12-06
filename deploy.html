@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Onile · Wallet deployment</title>
+    <style>
+      :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #10131c; color: #f5f6fb; }
+      body { max-width: 720px; margin: 0 auto; padding: 24px 18px 64px; }
+      h1 { font-size: 2rem; margin-bottom: 0; }
+      h2 { font-size: 1.25rem; }
+      p { color: #bdc3d1; }
+      section { margin: 18px 0; padding: 20px; border: 1px solid #343b4a; border-radius: 18px; background: #191e2b; }
+      button { min-height: 48px; padding: 10px 18px; margin: 8px 8px 8px 0; border: 0; border-radius: 12px; font: inherit; font-weight: 700; background: #79e6c1; color: #10211c; cursor: pointer; }
+      button:disabled { opacity: .45; cursor: not-allowed; }
+      a { color: #9be8ff; overflow-wrap: anywhere; }
+      code, pre { overflow-wrap: anywhere; white-space: pre-wrap; }
+      pre { padding: 12px; border-radius: 10px; background: #0d1119; }
+      .muted { color: #aab3c4; }
+    </style>
+  </head>
+  <body>
+    <h1>Onile wallet deployment</h1>
+    <p>Use your existing OKX Wallet on X Layer mainnet. Each deployment needs its own explicit wallet approval. The token has no monetary value. Randomness is <strong>BLOCKHASH_DEMO</strong>, suitable only for the hackathon demo.</p>
+    <section>
+      <h2>1. Connect and inspect</h2>
+      <button id="connect">Connect OKX Wallet</button>
+      <p id="wallet">Wallet not connected.</p>
+      <p id="processor">Processor not checked.</p>
+      <p id="balance">Balance not checked.</p>
+    </section>
+    <section>
+      <h2>2. Deploy valueless token</h2>
+      <button id="estimate-token" disabled>Estimate token fee</button>
+      <p id="token-fee">Fee not estimated.</p>
+      <button id="deploy-token" disabled>Approve token deployment in OKX Wallet</button>
+      <button id="retry-token-gas" hidden disabled>Retry with estimated gas limit in OKX Wallet</button>
+      <p id="token-result">No token deployment recorded.</p>
+      <details>
+        <summary>Wallet and RPC diagnostics</summary>
+        <p class="muted">Read-only checks run on the public X Layer RPC and your connected wallet. The first wallet request contains only from, creation data and zero value; OKX chooses the fee. If OKX reports fee-estimation failure, a separate retry can add only a preflight-checked gas limit. Neither option overrides wallet warnings.</p>
+        <pre id="diagnostics">Run Estimate token fee to collect diagnostics.</pre>
+        <button id="copy-diagnostics">Copy diagnostics</button>
+      </details>
+    </section>
+    <section>
+      <h2>3. Deploy Onile arcade</h2>
+      <p class="muted">Uses the confirmed demo token, verified TapeOut processor, your connected address as fee recipient, 5% commission on wins, and BLOCKHASH_DEMO randomness.</p>
+      <button id="estimate-arcade" disabled>Estimate arcade fee</button>
+      <p id="arcade-fee">Fee not estimated.</p>
+      <button id="deploy-arcade" disabled>Approve arcade deployment in OKX Wallet</button>
+      <button id="retry-arcade-gas" hidden disabled>Retry with estimated gas limit in OKX Wallet</button>
+      <p id="arcade-result">No arcade deployment recorded.</p>
+    </section>
+    <section>
+      <h2>4. Save the confirmed records</h2>
+      <pre id="records">No confirmed deployments yet.</pre>
+      <button id="copy-records" disabled>Copy addresses and transaction hashes</button>
+      <p>After both receipts are confirmed, share the addresses and transaction hashes here so I can verify them on X Layer and configure the public frontend.</p>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+    <script type="module" src="/src/deploy.ts"></script>
+  </body>
+</html>
