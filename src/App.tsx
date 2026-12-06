@@ -805,7 +805,10 @@ function Home({ history, onCreate, onJoin, onDemo, onTransparency, onHistory, wa
         <div className="eyebrow"><span className="signal-line" /> Our house. Your game.</div>
         <h1>How's your luck today?</h1>
         <p className="hero-text">Luck. The one skill you can't practise. Four quick games for you and a friend.</p>
-        <div className="hero-actions"><button className="primary-button" onClick={() => onCreate("exact")}>Challenge a friend <span aria-hidden="true">↗</span></button><button className="text-button" onClick={onJoin}>Join your friend</button><button className="text-button demo-entry" onClick={onDemo}>Try a free demo</button></div>
+        <div className="hero-actions">
+          <div className="hero-cta-row"><button className="primary-button" onClick={() => onCreate("exact")}>Challenge a friend <span aria-hidden="true">↗</span></button><button className="primary-button demo-entry" onClick={onDemo}>Try a free demo <span aria-hidden="true">↗</span></button></div>
+          <div className="hero-cta-secondary"><button className="text-button" onClick={onJoin}>Join your friend</button><span className="demo-helper">No wallet needed for demo.</span></div>
+        </div>
         <div className="proof-strip"><span><b>4</b> games</span><span><b>60s</b> hidden-choice clock</span><span><b>5%</b> win fee</span></div>
         <div className="faucet-strip"><span>{wallet ? `Your demo credits: ${balance === undefined ? "loading…" : formatUnits(balance, 6)}` : "Connect OKX Wallet to play on X Layer."}</span>{wallet && <button className="outline-button" onClick={onFaucet} disabled={busy}>{busy ? "Waiting for wallet…" : "Get free demo credits"}</button>}</div>
       </div>

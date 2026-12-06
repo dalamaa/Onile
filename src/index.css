@@ -517,7 +517,13 @@ h1, h2, h3, .brand, .game-title, .payout-number, .countdown-panel strong { font-
 /* Playtest refinements reuse the approved vintage tokens and artwork. */
 .disconnect-button { min-height: 44px; padding: .5rem .25rem; border: 0; color: #8d211c; background: transparent; font-size: .78rem; font-weight: 900; text-decoration: underline; text-underline-offset: 3px; }
 .disconnect-button:hover { color: #c9362b; }
-.demo-entry { color: #8d211c; }
+.hero-actions { display: grid; gap: .35rem; }
+.hero-cta-row { display: flex; flex-wrap: wrap; gap: .75rem; }
+.hero-cta-row .primary-button { flex: 1 1 10rem; min-width: 0; white-space: nowrap; }
+.hero-actions .demo-entry { color: #fff8e8; background: #c9362b; }
+.hero-actions .demo-entry:hover { color: #fff8e8; background: #a62a20; }
+.hero-cta-secondary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; }
+.demo-helper { color: var(--muted); font-size: .75rem; font-weight: 800; }
 .join-terms { margin-top: 1rem; padding-top: .35rem; border-top: 2px dashed #d9aa79; }
 .join-terms .address-value { overflow-wrap: anywhere; }
 .invite-link small { color: var(--muted); font-size: .78rem; line-height: 1.4; }
@@ -560,11 +566,15 @@ h1, h2, h3, .brand, .game-title, .payout-number, .countdown-panel strong { font-
 @media (max-width: 760px) {
   .topbar-actions { gap: .45rem; }
   .disconnect-button { font-size: .72rem; }
-  .hero-actions .demo-entry { flex-basis: 100%; text-align: left; }
+  .hero-cta-row .primary-button { flex-basis: 10rem; }
   .demo-heading { align-items: start; }
   .demo-heading .mascot-art.small { width: 3.75rem; min-width: 3.75rem; }
   .demo-page .game-grid { grid-template-columns: 1fr; }
   .demo-panel { padding: .9rem; }
   .demo-opponent-progress ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .demo-panel .fee-line { gap: .6rem; }
+}
+@media (max-width: 520px) {
+  .hero-cta-row { flex-direction: column; }
+  .hero-cta-row .primary-button { width: 100%; flex-basis: auto; }
 }
