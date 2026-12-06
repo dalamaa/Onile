@@ -537,6 +537,9 @@ h1, h2, h3, .brand, .game-title, .payout-number, .countdown-panel strong { font-
 .disconnect-button { min-height: 44px; padding: .5rem .25rem; border: 0; color: #8d211c; background: transparent; font-size: .78rem; font-weight: 900; text-decoration: underline; text-underline-offset: 3px; }
 .disconnect-button:hover { color: #c9362b; }
 .hero-actions { display: grid; gap: .35rem; }
+.hero-lead, .hero-support { display: block; }
+.hero-lead { color: var(--ink); font-size: 1.05em; font-weight: 900; }
+.hero-support { margin-top: .12rem; }
 .hero-cta-row { display: flex; flex-wrap: wrap; gap: .75rem; }
 .hero-cta-row .primary-button { flex: 1 1 10rem; min-width: 0; white-space: nowrap; }
 .hero-actions .demo-entry { color: #fff8e8; background: #c9362b; }

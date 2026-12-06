@@ -806,7 +806,7 @@ function Home({ history, onCreate, onJoin, onDemo, onTransparency, onHistory, wa
       <div className="hero-copy">
         <div className="eyebrow"><span className="signal-line" /> Our house. Your game.</div>
         <h1>How's your luck today?</h1>
-        <p className="hero-text">Luck. The one skill you can't practise. Four quick games for you and a friend.</p>
+        <p className="hero-text"><span className="hero-lead">Forget who's better. Let's see who's luckier.</span><span className="hero-support">Quick games of luck for you and a friend.</span></p>
         <div className="hero-actions">
           <div className="hero-cta-row"><button className="primary-button" onClick={() => onCreate("exact")}>Challenge a friend <span aria-hidden="true">↗</span></button><button className="primary-button demo-entry" onClick={onDemo}>Try a free demo <span aria-hidden="true">↗</span></button></div>
           <div className="hero-cta-secondary"><button className="text-button" onClick={onJoin}>Join your friend</button><span className="demo-helper">No wallet needed for demo.</span></div>
