@@ -103,7 +103,7 @@ export default function App() {
 
   const currentGame = useMemo(() => games.find((game) => game.key === selectedGame) || games[0], [selectedGame]);
   const liveReady = Boolean(clients?.wallet && wallet && isLiveConfigured() && !isDemo);
-  const feeLabel = "5% on wins · no fee on draws or refunds";
+  const feeLabel = "5% on wins and forfeits · no fee on draws or refunds";
 
   async function walletWrite(args: Record<string, unknown>): Promise<Hex> {
     if (!clients?.wallet || !wallet) throw new Error("Connect OKX Wallet first.");
@@ -809,7 +809,8 @@ function Home({ history, onCreate, onJoin, onDemo, onTransparency, onHistory, wa
           <div className="hero-cta-row"><button className="primary-button" onClick={() => onCreate("exact")}>Challenge a friend <span aria-hidden="true">↗</span></button><button className="primary-button demo-entry" onClick={onDemo}>Try a free demo <span aria-hidden="true">↗</span></button></div>
           <div className="hero-cta-secondary"><button className="text-button" onClick={onJoin}>Join your friend</button><span className="demo-helper">No wallet needed for demo.</span></div>
         </div>
-        <div className="proof-strip"><span><b>4</b> games</span><span><b>60s</b> hidden-choice clock</span><span><b>5%</b> win fee</span></div>
+        <div className="proof-strip"><span><b>4</b> games &amp; counting</span><span><b>60s</b> countdown</span><span><b>5%</b> house fee</span></div>
+        <p className="proof-note">Winner takes 95% of the pot. Draws? No fees.</p>
         <div className="faucet-strip"><span>{wallet ? `Your demo credits: ${balance === undefined ? "loading…" : formatUnits(balance, 6)}` : "Connect OKX Wallet to play on X Layer."}</span>{wallet && <button className="outline-button" onClick={onFaucet} disabled={busy}>{busy ? "Waiting for wallet…" : "Get free demo credits"}</button>}</div>
       </div>
       <RotatingScenarios />
@@ -850,10 +851,10 @@ function Join({ code, setCode, preview, onBack, onReview, onJoin, onDecline, onF
           <div className="fee-line"><span>Challenger</span><b className="address-value">{String(preview.playerA)}</b></div>
           <div className="fee-line"><span>Your required stake</span><b>{credits(stake)}</b></div>
           <div className="fee-line prize-total"><span>Total prize</span><b>{credits(pot)}</b></div>
-          <div className="fee-line"><span>Onile's fee on a win</span><b>{credits(fee)} ({Number(preview.feeBps || 500n) / 100}%)</b></div>
+          <div className="fee-line"><span>Onile's fee on a win or forfeit</span><b>{credits(fee)} ({Number(preview.feeBps || 500n) / 100}%)</b></div>
           <div className="fee-line prize-winner"><span>Winner receives</span><b>{credits(pot - fee)}</b></div>
         </div>
-        <p className="rules-note">Draw: both original stakes returned, no fee. A missed submission or reveal deadline may forfeit your stake. If nobody joins within ten minutes, the challenger may cancel; a funded match abandoned for one hour has a refund path. This reference is public, not access control.</p>
+        <p className="rules-note">Draw: both original stakes returned, no fee. A missed submission or reveal deadline may forfeit your stake; forfeiture settlements charge the 5% house fee. If nobody joins within ten minutes, the challenger may cancel; a funded match abandoned for one hour has a refund path. This reference is public, not access control.</p>
         <button className="primary-button full-button" onClick={onJoin} disabled={busy || !wallet || !game}>{busy ? "Waiting for wallet…" : "Accept challenge and deposit stake"} <span aria-hidden="true">↗</span></button>
         <button className="text-button" onClick={onDecline}>Decline challenge</button>
       </>}

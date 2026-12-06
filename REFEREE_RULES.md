@@ -126,4 +126,4 @@ Invalid calls do not update `lastActivity`, so an attacker cannot keep funds loc
 
 ## Fees and accounting
 
-The illustrative success commission is `500` basis points (`5%`) of the total pot. Draws, cancellations, forfeitures caused by missing participation, and safe refunds do not charge platform commission. All values are integer units of the configured demo ERC-20; the demo token uses six decimals and is explicitly not official USDT.
+The illustrative success commission is `500` basis points (`5%`) of the total pot on wins and forfeitures caused by missing participation. Draws, cancellations, and safe refunds do not charge platform commission. All values are integer units of the configured demo ERC-20; the demo token uses six decimals and is explicitly not official USDT.
