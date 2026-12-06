@@ -305,6 +305,25 @@ h1, h2, h3, .brand, .game-title, .payout-number, .countdown-panel strong { font-
 .proof-list span { color: var(--muted); font-size: 11px; }
 .proof-list code { color: var(--ink); }
 .drawer-note { border-color: #c9362b; }
+.transparency-section { margin-top: 1.35rem; }
+.transparency-section h3 { margin: 0; color: var(--ink); font-size: clamp(1.35rem, 3vw, 1.65rem); line-height: 1.1; }
+.transparency-section .drawer-lede { margin-top: .7rem; line-height: 1.45; }
+.player-steps { display: grid; gap: .6rem; margin-top: 1.1rem; }
+.player-step { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); gap: .75rem; align-items: center; padding: .7rem; border: 2px solid var(--ink); border-radius: .65rem; background: #fff8e8; }
+.transparency-step-art { width: 2.75rem; height: 2.75rem; padding: .35rem; color: #8d211c; border: 2px solid var(--ink); border-radius: .55rem; background: #f4c542; }
+.player-step b { color: var(--ink); font-size: .88rem; font-weight: 900; }
+.player-step p { margin-top: .2rem; color: var(--muted); font-size: .8rem; font-weight: 700; line-height: 1.35; }
+.drawer-dice-note, .drawer-friendly-note, .drawer-limits { margin-top: 1rem; color: var(--muted); font-size: .84rem; font-weight: 750; line-height: 1.45; }
+.drawer-friendly-note { padding: .8rem; border-left: 3px solid #c9362b; background: #fff8e8; }
+.transparency-divider { margin: 1.5rem 0; border-top: 3px dashed #d9aa79; }
+.transparency-technical { margin-top: 0; }
+.drawer-subtitle { margin-top: .45rem; color: var(--muted); font-size: .84rem; font-weight: 800; line-height: 1.4; }
+.transparency-technical .architecture-steps { margin-top: 1rem; }
+.transparency-technical .proof-list { margin-top: 1rem; }
+.transparency-technical .drawer-note { margin-top: 1rem; }
+.drawer-links { display: flex; flex-wrap: wrap; gap: .25rem .85rem; margin-top: 1rem; padding-bottom: 1rem; }
+.drawer-links a { display: inline-flex; align-items: center; min-height: 44px; padding: .35rem 0; color: #8d211c; font-size: .8rem; font-weight: 900; text-underline-offset: 3px; }
+.drawer-links a:hover { color: #c9362b; }
 @media (max-width: 760px) {
   .app-shell { padding: 0 16px; }
   .topbar { height: 65px; }
