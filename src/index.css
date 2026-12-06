@@ -525,6 +525,9 @@ h1, h2, h3, .brand, .game-title, .payout-number, .countdown-panel strong { font-
 .hero-cta-secondary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; }
 .demo-helper { color: var(--muted); font-size: .75rem; font-weight: 800; }
 .proof-note { margin-top: .4rem; color: var(--muted); font-size: .75rem; font-weight: 700; line-height: 1.4; }
+.wallet-guidance-link { color: inherit; font-weight: 900; text-decoration: underline; text-decoration-color: #b88a64; text-underline-offset: 2px; }
+.wallet-guidance-link:hover { color: #8d211c; text-decoration-color: currentColor; }
+.scenario-controls .scenario-pause { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
 .join-terms { margin-top: 1rem; padding-top: .35rem; border-top: 2px dashed #d9aa79; }
 .join-terms .address-value { overflow-wrap: anywhere; }
 .invite-link small { color: var(--muted); font-size: .78rem; line-height: 1.4; }

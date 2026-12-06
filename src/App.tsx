@@ -792,8 +792,10 @@ function RotatingScenarios() {
       <div className="scenario-dots" role="group" aria-label="Choose a scenario">
         {scenarios.map((_, item) => <button key={item} type="button" className={index === item ? "active" : ""} aria-label={`Scenario ${item + 1}`} aria-current={index === item ? "true" : undefined} onClick={() => setIndex(item)} />)}
       </div>
+      <button type="button" className="scenario-pause" aria-label={reduceMotion ? "Carousel motion disabled by reduced-motion preference" : paused ? "Play carousel" : "Pause carousel"} aria-pressed={paused} onClick={() => setPaused((value) => !value)} disabled={reduceMotion}>
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="currentColor">{paused ? <path d="M5 3.5v13l11-6.5z" /> : <><rect x="4" y="3.5" width="4" height="13" rx=".7" /><rect x="12" y="3.5" width="4" height="13" rx=".7" /></>}</svg>
+      </button>
       <button type="button" aria-label="Next scenario" onClick={() => setIndex((index + 1) % scenarios.length)}>→</button>
-      <button type="button" className="scenario-pause" onClick={() => setPaused((value) => !value)} disabled={reduceMotion}>{reduceMotion ? "Motion off" : paused ? "Play" : "Pause"}</button>
     </div>
   </div>;
 }
@@ -811,7 +813,7 @@ function Home({ history, onCreate, onJoin, onDemo, onTransparency, onHistory, wa
         </div>
         <div className="proof-strip"><span><b>4</b> games &amp; counting</span><span><b>60s</b> countdown</span><span><b>5%</b> house fee</span></div>
         <p className="proof-note">Winner takes 95% of the pot. Draws? No fees.</p>
-        <div className="faucet-strip"><span>{wallet ? `Your demo credits: ${balance === undefined ? "loading…" : formatUnits(balance, 6)}` : "Connect OKX Wallet to play on X Layer."}</span>{wallet && <button className="outline-button" onClick={onFaucet} disabled={busy}>{busy ? "Waiting for wallet…" : "Get free demo credits"}</button>}</div>
+        <div className="faucet-strip"><span>{wallet ? `Your demo credits: ${balance === undefined ? "loading…" : formatUnits(balance, 6)}` : <>Connect <a className="wallet-guidance-link" href="https://web3.okx.com/" target="_blank" rel="noopener noreferrer">OKX Wallet</a> to play on X Layer.</>}</span>{wallet && <button className="outline-button" onClick={onFaucet} disabled={busy}>{busy ? "Waiting for wallet…" : "Get free demo credits"}</button>}</div>
       </div>
       <RotatingScenarios />
     </div>
