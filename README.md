@@ -1,5 +1,9 @@
 # Onile — Our house. Your game.
 
+<img src="docs/assets/onile-logo.png" alt="Onile logo" width="280" />
+
+**[Watch the hackathon demo video](https://youtu.be/soIyL0GulhM)** · **[Play on the live website](https://onile-one.vercel.app/)** · **[Try the wallet-free interactive demo](https://onile-one.vercel.app/?demo=1)** · [Follow Onile on X](https://x.com/PlayOnile)
+
 **Live and playable on X Layer mainnet · Free demo credits · Direct wallet settlement when the transaction confirms**
 
 In the Western world, you have the house or the bookmaker. Here in Nigeria, we have Onile.
@@ -8,9 +12,13 @@ From local snooker spots to friendly wagers, Onile is a familiar figure in our g
 
 But our Onile is different. It doesn't compete against the players. No favourites. No funny business. Just two friends, a game of luck and an impartial referee.
 
+Onile is the impartial house that brings friends together for games of luck. **TapeOut powers the referee logic; X Layer records the result and settles directly to wallets in the confirmed transaction.**
+
 **Luck. The one edge everyone has.** Ever had a friend who beats you at everything? Challenge them at something they can't practise.
 
 [**Play Onile**](https://onile-one.vercel.app/) · [**Try the interactive demo — no wallet required**](https://onile-one.vercel.app/?demo=1)
+
+![Genuine screenshot of the public Onile homepage, showing the two-player arcade artwork and game selection](docs/assets/onile-homepage.png)
 
 | At a glance | Onile |
 | --- | --- |
