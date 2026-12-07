@@ -4,6 +4,7 @@ import { arcadeAbi, tokenAbi } from "./lib/contracts";
 import { connectInjectedWallet, explorerTx, injectedProvider, isLiveConfigured, onileAddress, publicClient, tapeoutProcessor, tokenAddress, type Clients } from "./lib/chain";
 import { makeCommitment, randomSalt } from "./lib/commitment";
 import { demoOutcome, outcomeLabel, type GameKey } from "./lib/referee";
+import { resultPresentation } from "./lib/resultPresentation";
 import { verifyOnTapeOut } from "./lib/tapeoutVerify";
 import { GameCover, MascotArt, SceneArt } from "./ArcadeArt";
 import { challengeRef, parseChallengeRef } from "./lib/challengeRef";
@@ -12,7 +13,7 @@ import { InteractiveDemo } from "./InteractiveDemo";
 
 type Screen = "home" | "create" | "join" | "lobby" | "game" | "results" | "demo";
 type HistoryItem = { game: string; outcome: string; code: string; matchId?: bigint; txHash?: Hex; live?: boolean; active?: boolean };
-type Result = { outcome: number; target?: number; rangeStart?: number; choiceA?: number; choiceB?: number; revealedA?: boolean; revealedB?: boolean; dieA?: number; dieB?: number; playerA?: string; playerB?: string; game?: number; reason?: string; resolution?: "settled" | "refunded" | "forfeited"; txHash?: string; live?: boolean; matchId?: bigint; pot?: bigint; commission?: bigint; payoutA?: bigint; payoutB?: bigint; randomSeed?: string; processorAddress?: string; ruleVersion?: number; verified?: boolean; verificationError?: string };
+type Result = { outcome: number; target?: number; rangeStart?: number; choiceA?: number; choiceB?: number; revealedA?: boolean; revealedB?: boolean; dieA?: number; dieB?: number; playerA?: string; playerB?: string; game?: number; reason?: string; resolution?: "settled" | "refunded" | "forfeited"; txHash?: string; live?: boolean; fresh?: boolean; matchId?: bigint; stake?: bigint; pot?: bigint; commission?: bigint; payoutA?: bigint; payoutB?: bigint; randomSeed?: string; processorAddress?: string; ruleVersion?: number; verified?: boolean; verificationError?: string };
 
 const matchSettledEvent = parseAbiItem("event MatchSettled(uint256 indexed matchId,uint8 game,uint256 round,address indexed playerA,address indexed playerB,uint256 choiceA,uint256 choiceB,uint256 target,uint256 dieA,uint256 dieB,uint8 outcome,uint256 pot,uint256 commission,uint256 payoutA,uint256 payoutB,bytes32 randomSeed,uint256 randomnessBlock,address processorAddress,uint256 xorCircuit,uint256 andCircuit,uint256 orCircuit,uint256 nandCircuit,uint256 ruleVersion)");
 const matchRefundedEvent = parseAbiItem("event MatchRefunded(uint256 indexed matchId,uint8 game,uint256 round,address indexed playerA,address indexed playerB,string reason,uint256 refundA,uint256 refundB,uint256 ruleVersion)");
@@ -92,6 +93,8 @@ export default function App() {
   const [salt, setSalt] = useState<Hex>();
   const [demoRound, setDemoRound] = useState<{ rangeStart: number; target: number; opponent: number; dieA: number; dieB: number }>();
   const [result, setResult] = useState<Result>();
+  const currentResult = useRef<Result | undefined>(undefined);
+  currentResult.current = result;
   const [liveMatch, setLiveMatch] = useState<Record<string, unknown>>();
   const [tokenBalance, setTokenBalance] = useState<bigint>();
   const [submissionDeadline, setSubmissionDeadline] = useState<number>();
@@ -113,6 +116,15 @@ export default function App() {
     // An injected Viem wallet client has no bound account. Without this, Viem
     // throws AccountNotFoundError before eth_sendTransaction reaches OKX Wallet.
     return clients.wallet.writeContract({ ...args, account: wallet } as never) as Promise<Hex>;
+  }
+
+  async function refreshTokenBalance(address: Address) {
+    try {
+      const balance = await publicClient.readContract({ address: tokenAddress, abi: tokenAbi, functionName: "balanceOf", args: [address] }) as bigint;
+      if (activeWallet.current?.toLowerCase() === address.toLowerCase()) setTokenBalance(balance);
+    } catch (error) {
+      console.warn("[Onile balance refresh after settlement]", error);
+    }
   }
 
   useEffect(() => {
@@ -142,7 +154,7 @@ export default function App() {
         setLiveMatch(undefined);
         setMatchId(null);
         setJoinPreview(undefined);
-        setScreen("home");
+        setScreen((current) => current === "results" && currentResult.current?.live ? "results" : "home");
         if (!next) return;
         const balance = await publicClient.readContract({ address: tokenAddress, abi: tokenAbi, functionName: "balanceOf", args: [next] }) as bigint;
         if (!active || id !== updateId) return;
@@ -239,6 +251,14 @@ export default function App() {
     };
     const recent = await findInRange(latest > 99n ? latest - 99n : 0n, latest);
     if (recent) return recent;
+    // Normal settlements often follow the authenticated randomness block soon after.
+    // This read-only hint avoids a slow full-chain timestamp search on a shared RPC.
+    const randomnessBlock = BigInt(state.randomnessBlock as bigint || 0n);
+    if (randomnessBlock > 0n && randomnessBlock < latest) {
+      const start = randomnessBlock + 1n;
+      const early = await findInRange(start, start + 99n < latest ? start + 99n : latest);
+      if (early) return early;
+    }
     const firstAt = async (timestamp: bigint) => {
       let low = DEPLOYMENT_BLOCK;
       let high = latest + 1n;
@@ -270,7 +290,8 @@ export default function App() {
         const state = matchObject(await publicClient.readContract({ address: onileAddress, abi: arcadeAbi, functionName: "getMatch", args: [id] }));
         const phase = Number(state.phase || 0);
         const txHash = phase >= 4 ? await resolutionTx(id) : undefined;
-        return { game: games[Number(state.game || 0)]?.title || "Onile game", outcome: phase < 4 ? "In progress" : phase === 5 || phase === 6 ? "Refunded" : outcomeLabel(Number(state.outcome || 0)), code: challengeRef(id), matchId: id, txHash, live: true, active: phase < 4 } satisfies HistoryItem;
+        const presentation = resultPresentation({ outcome: Number(state.outcome || 0), playerA: String(state.playerA), playerB: String(state.playerB), resolution: phase === 5 || phase === 6 ? "refunded" : phase === 7 ? "forfeited" : "settled" }, address);
+        return { game: games[Number(state.game || 0)]?.title || "Onile game", outcome: phase < 4 ? "In progress" : presentation.heading, code: challengeRef(id), matchId: id, txHash, live: true, active: phase < 4 } satisfies HistoryItem;
       }));
       if (activeWallet.current?.toLowerCase() === address.toLowerCase()) setHistory(items.filter(Boolean) as HistoryItem[]);
     } catch (error) {
@@ -278,7 +299,7 @@ export default function App() {
     }
   }
 
-  async function openOnchainHistory(item: HistoryItem) {
+  async function openOnchainHistory(item: HistoryItem, fresh = false) {
     if (!item.matchId || !item.live) return;
     try {
       const state = matchObject(await publicClient.readContract({ address: onileAddress, abi: arcadeAbi, functionName: "getMatch", args: [item.matchId] }));
@@ -288,15 +309,18 @@ export default function App() {
       setMatchCode(challengeRef(item.matchId));
       const settlement = item.txHash ? await publicClient.getTransactionReceipt({ hash: item.txHash }) : undefined;
       if (!settlement || settlement.status !== "success") throw new Error("Resolution receipt is unavailable or failed.");
-      const logs = parseEventLogs({ abi: arcadeAbi, logs: settlement.logs, eventName: "MatchSettled" });
-      const refunds = parseEventLogs({ abi: arcadeAbi, logs: settlement.logs, eventName: "MatchRefunded" });
-      const forfeits = parseEventLogs({ abi: arcadeAbi, logs: settlement.logs, eventName: "MatchForfeited" });
-      const details = logs[0]?.args as { pot?: bigint; commission?: bigint; payoutA?: bigint; payoutB?: bigint; processorAddress?: Address; randomSeed?: Hex; ruleVersion?: bigint } | undefined;
+      const contractLogs = settlement.logs.filter((log) => log.address.toLowerCase() === onileAddress.toLowerCase());
+      const logs = parseEventLogs({ abi: arcadeAbi, logs: contractLogs, eventName: "MatchSettled" });
+      const refunds = parseEventLogs({ abi: arcadeAbi, logs: contractLogs, eventName: "MatchRefunded" });
+      const forfeits = parseEventLogs({ abi: arcadeAbi, logs: contractLogs, eventName: "MatchForfeited" });
+      const details = logs[0]?.args as { matchId?: bigint; outcome?: number; playerA?: Address; playerB?: Address; pot?: bigint; commission?: bigint; payoutA?: bigint; payoutB?: bigint; processorAddress?: Address; randomSeed?: Hex; ruleVersion?: bigint } | undefined;
       const refund = refunds[0]?.args as { reason?: string; refundA?: bigint; refundB?: bigint; ruleVersion?: bigint } | undefined;
       const rawForfeit = forfeits[0]?.args as { reason?: string } | undefined;
       const forfeit = rawForfeit ? { reason: `${rawForfeit.reason || "forfeit"}; ${game.key === "dice" ? "official rolls not generated" : `revealed values: A ${state.revealedA ? state.choiceA : "not revealed"}, B ${state.revealedB ? state.choiceB : "not revealed"}`}` } : undefined;
       if (!details && !refund) throw new Error("Resolution receipt contains no Onile settlement or refund event.");
-      setResult({ matchId: item.matchId, outcome: Number(state.outcome), target: Number(state.target), rangeStart: Number(state.rangeStart), choiceA: Number(state.choiceA), choiceB: Number(state.choiceB), revealedA: Boolean(state.revealedA), revealedB: Boolean(state.revealedB), dieA: Number(state.dieA), dieB: Number(state.dieB), playerA: String(state.playerA), playerB: String(state.playerB), game: Number(state.game), resolution: refund ? "refunded" : forfeit ? "forfeited" : "settled", reason: refund?.reason || forfeit?.reason, txHash: item.txHash, live: true, pot: details?.pot ?? (refund ? (refund.refundA || 0n) + (refund.refundB || 0n) : undefined), commission: details?.commission ?? 0n, payoutA: details?.payoutA ?? refund?.refundA, payoutB: details?.payoutB ?? refund?.refundB, processorAddress: details?.processorAddress, randomSeed: details?.randomSeed, ruleVersion: Number(details?.ruleVersion ?? refund?.ruleVersion ?? 0n) });
+      if (details && (details.matchId !== item.matchId || Number(details.outcome) !== Number(state.outcome) || details.playerA?.toLowerCase() !== String(state.playerA).toLowerCase() || details.playerB?.toLowerCase() !== String(state.playerB).toLowerCase())) throw new Error("Settlement event does not match the authoritative on-chain match.");
+      setResult({ matchId: item.matchId, outcome: Number(state.outcome), target: Number(state.target), rangeStart: Number(state.rangeStart), choiceA: Number(state.choiceA), choiceB: Number(state.choiceB), revealedA: Boolean(state.revealedA), revealedB: Boolean(state.revealedB), dieA: Number(state.dieA), dieB: Number(state.dieB), playerA: String(state.playerA), playerB: String(state.playerB), game: Number(state.game), resolution: refund ? "refunded" : forfeit ? "forfeited" : "settled", reason: refund?.reason || forfeit?.reason, txHash: item.txHash, live: true, fresh, stake: state.stake as bigint, pot: details?.pot ?? (refund ? (refund.refundA || 0n) + (refund.refundB || 0n) : undefined), commission: details?.commission ?? 0n, payoutA: details?.payoutA ?? refund?.refundA, payoutB: details?.payoutB ?? refund?.refundB, processorAddress: details?.processorAddress, randomSeed: details?.randomSeed, ruleVersion: Number(details?.ruleVersion ?? refund?.ruleVersion ?? 0n) });
+      if (wallet) void refreshTokenBalance(wallet);
       setScreen("results");
     } catch (error) {
       flash(error instanceof Error ? error.message : "Could not load the on-chain result.");
@@ -671,11 +695,14 @@ export default function App() {
       if ((await publicClient.waitForTransactionReceipt({ hash: settleHash })).status !== "success") throw new Error(`Settlement failed: ${explorerTx(settleHash)}`);
       const data = await publicClient.readContract({ address: onileAddress, abi: arcadeAbi, functionName: "getMatch", args: [matchId] });
       const state = matchObject(data);
-      const settlementLogs = parseEventLogs({ abi: arcadeAbi, logs: (await publicClient.getTransactionReceipt({ hash: settleHash })).logs, eventName: "MatchSettled" });
-      const details = settlementLogs[0]?.args as { pot?: bigint; commission?: bigint; payoutA?: bigint; payoutB?: bigint; processorAddress?: Address; randomSeed?: Hex; ruleVersion?: bigint } | undefined;
+      const receipt = await publicClient.getTransactionReceipt({ hash: settleHash });
+      const settlementLogs = parseEventLogs({ abi: arcadeAbi, logs: receipt.logs.filter((log) => log.address.toLowerCase() === onileAddress.toLowerCase()), eventName: "MatchSettled" });
+      const details = settlementLogs[0]?.args as { matchId?: bigint; outcome?: number; playerA?: Address; playerB?: Address; pot?: bigint; commission?: bigint; payoutA?: bigint; payoutB?: bigint; processorAddress?: Address; randomSeed?: Hex; ruleVersion?: bigint } | undefined;
       if (!details) throw new Error(`Settlement receipt has no MatchSettled event: ${explorerTx(settleHash)}`);
-      const officialResult: Result = { outcome: Number(state.outcome), target: Number(state.target), rangeStart: Number(state.rangeStart), choiceA: Number(state.choiceA), choiceB: Number(state.choiceB), revealedA: Boolean(state.revealedA), revealedB: Boolean(state.revealedB), dieA: Number(state.dieA), dieB: Number(state.dieB), playerA: String(state.playerA), playerB: String(state.playerB), game: Number(state.game), resolution: "settled", txHash: settleHash, live: true, matchId, randomSeed: String(state.randomSeed || ""), pot: details.pot, commission: details.commission, payoutA: details.payoutA, payoutB: details.payoutB, processorAddress: details.processorAddress, ruleVersion: details.ruleVersion ? Number(details.ruleVersion) : undefined };
+      if (details.matchId !== matchId || Number(details.outcome) !== Number(state.outcome) || details.playerA?.toLowerCase() !== String(state.playerA).toLowerCase() || details.playerB?.toLowerCase() !== String(state.playerB).toLowerCase()) throw new Error("Settlement event does not match the authoritative on-chain match.");
+      const officialResult: Result = { outcome: Number(state.outcome), target: Number(state.target), rangeStart: Number(state.rangeStart), choiceA: Number(state.choiceA), choiceB: Number(state.choiceB), revealedA: Boolean(state.revealedA), revealedB: Boolean(state.revealedB), dieA: Number(state.dieA), dieB: Number(state.dieB), playerA: String(state.playerA), playerB: String(state.playerB), game: Number(state.game), resolution: "settled", txHash: settleHash, live: true, fresh: true, matchId, stake: state.stake as bigint, randomSeed: String(state.randomSeed || ""), pot: details.pot, commission: details.commission, payoutA: details.payoutA, payoutB: details.payoutB, processorAddress: details.processorAddress, ruleVersion: details.ruleVersion ? Number(details.ruleVersion) : undefined };
       setResult(officialResult);
+      if (wallet) void refreshTokenBalance(wallet);
       void refreshChainHistory(wallet as Address);
       setScreen("results");
     } catch (error) {
@@ -691,7 +718,7 @@ export default function App() {
     try {
       const hash = await walletWrite({ address: onileAddress, abi: arcadeAbi, functionName, args: [matchId] });
       if ((await publicClient.waitForTransactionReceipt({ hash })).status !== "success") throw new Error(`Resolution failed: ${explorerTx(hash)}`);
-      await openOnchainHistory({ game: currentGame.title, outcome: "", code: challengeRef(matchId), matchId, txHash: hash, live: true });
+      await openOnchainHistory({ game: currentGame.title, outcome: "", code: challengeRef(matchId), matchId, txHash: hash, live: true }, true);
       void refreshChainHistory(wallet);
       flash("Onile has spoken. Verify for yourself.");
     } catch (error) { flash(error instanceof Error ? error.message : "Deadline action failed."); }
@@ -734,7 +761,7 @@ export default function App() {
       {screen === "join" && <Join code={joinCode} setCode={(value) => { setJoinCode(value); setJoinPreview(undefined); }} preview={joinPreview} onBack={() => setScreen("home")} onReview={previewChallenge} onJoin={handleJoin} onDecline={() => { setJoinPreview(undefined); setScreen("home"); window.history.replaceState({}, "", window.location.pathname); }} onFaucet={claimDemoTokens} balance={tokenBalance} wallet={wallet} busy={busy} />}
       {screen === "lobby" && <Lobby game={currentGame} code={matchCode} matchId={matchId} stake={stake} isDemo={isDemo} wallet={wallet} matchState={liveMatch} onBack={() => setScreen("home")} onStart={startRound} onCancel={() => resolveByDeadline("cancelUnfunded")} canCancel={Boolean(canCancel)} busy={busy} />}
       {screen === "game" && <Gameplay game={currentGame} demoRound={demoRound} choice={choice} setChoice={setChoice} countdown={countdown} committed={committed} revealed={revealed} onCommit={commitChoice} onReveal={revealChoice} onSettle={settleLive} onForfeit={() => resolveByDeadline("claimForfeit")} onInactivityRefund={() => resolveByDeadline("claimInactivityRefund")} onRefereeRefund={() => resolveByDeadline("claimRefereeFailureRefund")} canForfeit={Boolean(canForfeit)} canInactiveRefund={Boolean(canInactiveRefund)} canRefereeRefund={Boolean(canRefereeRefund)} matchState={liveMatch} busy={busy} live={liveReady} />}
-      {screen === "results" && <Results game={currentGame} result={result} isDemo={isDemo} busy={busy} onVerify={verifyResult} onRematch={() => { reset(); setScreen("create"); }} onHome={reset} onTransparency={() => setShowTransparency((value) => !value)} />}
+      {screen === "results" && <Results game={currentGame} result={result} viewer={wallet} isDemo={isDemo} busy={busy} onVerify={verifyResult} onRematch={() => { reset(); setScreen("create"); }} onHome={reset} onTransparency={() => setShowTransparency((value) => !value)} />}
       {screen === "demo" && <InteractiveDemo onExit={closeDemo} onLive={closeDemo} />}
 
       {showTransparency && <Transparency onClose={() => setShowTransparency(false)} />}
@@ -879,14 +906,84 @@ function Gameplay({ game, demoRound, choice, setChoice, countdown, committed, re
   return <section className="page game-page"><div className="game-topline"><span className="eyebrow">{game.title}</span><span className="demo-pill">{live ? "X Layer · demo-grade randomness" : "Local preview only"}</span></div><div className="countdown-panel"><div><span className="countdown-label">Time remaining</span><strong>{countdown.toString().padStart(2, "0")}<small>s</small></strong></div><div className="countdown-track"><span style={{ width: `${progress}%` }} /></div><span className="countdown-note">No peeping. Choices stay hidden until the full clock ends.</span></div><div className="gameplay-card"><div className="instruction"><div className="gameplay-cover"><GameCover game={game.key} /></div><div><h2>{game.title}</h2><p>{game.key === "exact" ? `Pick ONE number from ${demoRound?.rangeStart || "the range"} to ${(demoRound?.rangeStart || 0) + 9}.` : game.key === "closest" ? "Pick one number from 1–100. Closest to the hidden target wins." : game.key === "higher-lower" ? "Is the hidden target higher or lower than 50?" : "Highest roll wins. Onile generates both official dice rolls."}</p></div></div>{game.key === "exact" && <div className="number-range">{Array.from({ length: 10 }, (_, index) => (demoRound?.rangeStart || 1) + index).map((value) => <button key={value} aria-pressed={choice === value} className={choice === value ? "selected-choice" : ""} onClick={() => setChoice(value)} disabled={committed || busy || countdown === 0}>{value}</button>)}</div>}{game.key === "closest" && <div className="closest-control"><div className="number-select"><input aria-label="Your number from 1 to 100" type="number" min="1" max="100" value={choice ?? 50} onChange={(event) => setChoice(Number(event.target.value))} disabled={committed || busy || countdown === 0} /><span>out of 100</span></div><input className="number-slider" aria-label="Choose a number from 1 to 100" type="range" min="1" max="100" value={Math.min(100, Math.max(1, choice ?? 50))} onChange={(event) => setChoice(Number(event.target.value))} disabled={committed || busy || countdown === 0}/></div>}{game.key === "higher-lower" && <><div className="reference-number">50</div><div className="choice-pair"><button aria-pressed={choice === 1} className={choice === 1 ? "selected-choice" : ""} onClick={() => setChoice(1)} disabled={committed || busy || countdown === 0}><span>↑</span> Higher</button><button aria-pressed={choice === 2} className={choice === 2 ? "selected-choice" : ""} onClick={() => setChoice(2)} disabled={committed || busy || countdown === 0}><span>↓</span> Lower</button></div></>}{game.key === "dice" && <div className="ready-state dice-ready"><GameCover game="dice"/><div><b>Your rolls are hidden.</b><small>Neither player chooses or controls an official roll.</small></div></div>}<div className="opponent-hidden"><span className="mini-lock">◆</span><span>Your friend's choice is hidden</span><span className="dots">•••</span></div>{!committed ? countdown === 0 ? <p className="action-note">Submission closed. No leave your friend hanging o! Check the timeout options below.</p> : <button className="primary-button full-button" onClick={onCommit} disabled={busy}>{busy ? "Waiting for wallet…" : game.key === "dice" ? "Lock in my roll" : "Lock in my choice"}<span>↗</span></button> : countdown > 0 ? <div className="committed-state"><span className="check-badge">✓</span><span>Locked. No changing your mind.</span></div> : !revealed ? <button className="primary-button full-button" onClick={onReveal} disabled={busy}>{busy ? "Revealing…" : game.key === "dice" ? "Confirm my reveal" : "Reveal my choice"}<span>↗</span></button> : live && bothRevealed ? <button className="primary-button full-button" onClick={onSettle} disabled={busy}>{busy ? "Waiting for wallet…" : "Reveal result and settle"}<span>↗</span></button> : live ? <p className="action-note">Your reveal is confirmed. Waiting for your friend or the deadline.</p> : <div className="committed-state"><span className="check-badge">✓</span><span>Both choices are open. Reading the result…</span></div>}{canForfeit && <button className="outline-button full-button" onClick={onForfeit} disabled={busy}>Claim forfeit after missed deadline</button>}{canInactiveRefund && <button className="outline-button full-button" onClick={onInactivityRefund} disabled={busy}>Claim inactivity refund</button>}{canRefereeRefund && <button className="outline-button full-button" onClick={onRefereeRefund} disabled={busy}>Claim referee-failure refund</button>}</div></section>;
 }
 
-function Results({ game, result, isDemo, busy, onVerify, onRematch, onHome, onTransparency }: { game: typeof games[number]; result?: Result; isDemo: boolean; busy: boolean; onVerify: () => void; onRematch: () => void; onHome: () => void; onTransparency: () => void }) {
-  const winner = result?.resolution === "refunded" ? "Refunded" : outcomeLabel(result?.outcome ?? 3);
+function Results({ game, result, viewer, isDemo, busy, onVerify, onRematch, onHome, onTransparency }: { game: typeof games[number]; result?: Result; viewer?: string; isDemo: boolean; busy: boolean; onVerify: () => void; onRematch: () => void; onHome: () => void; onTransparency: () => void }) {
+  const presentation = resultPresentation({ outcome: result?.outcome ?? 3, playerA: result?.playerA, playerB: result?.playerB, payoutA: result?.payoutA, payoutB: result?.payoutB, stake: result?.stake, resolution: result?.resolution }, viewer, isDemo, result?.fresh);
   const canVerify = Boolean(result?.live && result?.resolution === "settled" && result?.randomSeed && result.outcome <= 2);
   const value = (amount?: bigint) => amount === undefined ? "Not recorded" : `${formatUnits(amount, 6)} demo credits`;
   const choiceLabel = (number?: number) => number === undefined ? "Not recorded" : number === 0 && result?.resolution !== "settled" ? "Not revealed" : game.key === "higher-lower" ? number === 1 ? "Higher" : number === 2 ? "Lower" : "Invalid" : String(number);
-  const won = (result?.outcome === 1 || result?.outcome === 2) && result?.resolution !== "refunded";
-  const payout = (result?.payoutA && result.payoutA > 0n ? result.payoutA : result?.payoutB);
-  return <section className="page results-page"><span className="eyebrow">{game.title} · Challenge {result?.matchId ? challengeRef(result.matchId) : "preview"}</span><div className={`result-stamp ${won ? "result-win" : "result-draw"}`}><MascotArt small /><div><span className="stamp-kicker">{isDemo ? "Local preview" : "Confirmed result"}</span><h1>{winner}</h1><span className="stamp-code">{result?.resolution === "refunded" ? "Stakes returned" : result?.resolution === "forfeited" ? "Rules are rules." : result?.outcome === 0 ? "Luck couldn't separate you two." : "Fair and square."}</span></div></div><p className="result-confirmation">{isDemo ? "Local preview only. No on-chain transaction exists." : "Onile has spoken. Verify for yourself."}</p><div className="result-grid"><div className="result-panel"><div className="panel-heading"><span>The game</span><span>{isDemo ? "Preview" : "X Layer"}</span></div><div className="reveal-row"><span>Game</span><b>{game.title}</b></div><div className="reveal-row"><span>Challenge</span><b>{result?.matchId ? challengeRef(result.matchId) : "Preview"}</b></div>{result?.reason && <div className="reveal-row"><span>Reason</span><b>{result.reason}</b></div>}{result?.resolution === "settled" || isDemo ? <>{game.key !== "dice" && <div className="reveal-row"><span>Hidden number</span><b>{game.key === "exact" ? `${result?.target ?? "—"} (range ${result?.rangeStart ?? "—"}–${result?.rangeStart ? result.rangeStart + 9 : "—"})` : result?.target ?? "—"}</b></div>}{game.key === "dice" ? <><div className="reveal-row"><span>Player A rolled</span><b>{result?.dieA ?? "—"}</b></div><div className="reveal-row"><span>Player B rolled</span><b>{result?.dieB ?? "—"}</b></div></> : <><div className="reveal-row"><span>Player A chose</span><b>{choiceLabel(result?.choiceA)}</b></div><div className="reveal-row"><span>Player B chose</span><b>{choiceLabel(result?.choiceB)}</b></div>{game.key === "closest" && result?.target !== undefined && <><div className="reveal-row"><span>Player A distance</span><b>{Math.abs((result.choiceA || 0) - result.target)}</b></div><div className="reveal-row"><span>Player B distance</span><b>{Math.abs((result.choiceB || 0) - result.target)}</b></div></>}</>}</> : <div className="reveal-row"><span>Game values</span><b>Not refereed</b></div>}</div><div className="result-panel payout-panel"><div className="panel-heading"><span>Prize</span><span>Demo credits</span></div><div className="payout-number">{won ? value(payout) : "Stakes returned"}<small>{won ? "sent to the winning wallet" : "to both players"}</small></div><div className="reveal-row"><span>Total prize</span><b>{value(result?.pot)}</b></div><div className="reveal-row"><span>Player A received</span><b>{value(result?.payoutA)}</b></div><div className="reveal-row"><span>Player B received</span><b>{value(result?.payoutB)}</b></div><div className="reveal-row"><span>Onile's fee</span><b>{value(result?.commission)}</b></div></div></div><div className="results-actions"><button className="primary-button" onClick={onRematch}>Play again <span>↗</span></button><button className="outline-button" onClick={onVerify} disabled={busy || isDemo || !canVerify}>{busy ? "Verifying…" : result?.verified ? "TapeOut verified" : canVerify ? "Verify result" : "Deadline result"}</button><button className="text-button" onClick={onHome}>Back to games</button></div>{result?.verificationError && <p className="verification-error">{result.verificationError}</p>}{result?.txHash && <a className="tx-link" href={explorerTx(result.txHash)} target="_blank" rel="noreferrer">View transaction on X Layer ↗</a>}<details className="result-technical"><summary>Verification details</summary><div className="reveal-row"><span>Player A wallet</span><b className="address-value">{result?.playerA || "Preview"}</b></div><div className="reveal-row"><span>Player B wallet</span><b className="address-value">{result?.playerB || "Preview"}</b></div><div className="reveal-row"><span>On-chain match ID</span><b>{result?.matchId?.toString() || "Not on-chain"}</b></div><div className="reveal-row"><span>Referee decision</span><b>{result?.outcome ?? 3}</b></div><div className="reveal-row"><span>Rule version</span><b>{result?.ruleVersion ?? "Not recorded"}</b></div><div className="reveal-row"><span>Processor</span><b className="address-value">{result?.processorAddress || tapeoutProcessor}</b></div><div className="reveal-row"><span>Circuits</span><b>#4 XOR · #1 AND · #2 OR · #3 NAND</b></div><div className="reveal-row"><span>Randomness evidence</span><b className="address-value">{result?.randomSeed || "Not recorded"}</b></div>{result?.txHash && <div className="result-txid">Settlement TXID: <code>{result.txHash}</code></div>}<button className="outline-button" onClick={onTransparency}>How verification works</button></details></section>;
+  return (
+    <section className="page results-page">
+      <span className="eyebrow">{game.title} · Challenge {result?.matchId ? challengeRef(result.matchId) : "preview"}</span>
+      <div className={"result-stamp " + (presentation.winnerRole ? "result-win" : "result-draw")}>
+        <MascotArt small />
+        <div>
+          <span className="stamp-kicker">{isDemo ? "Local preview" : "Confirmed result"}</span>
+          <h1>{presentation.heading}</h1>
+          <span className="stamp-code">{presentation.subtitle}</span>
+        </div>
+      </div>
+      <p className="result-confirmation">{isDemo ? "Local preview only. No on-chain transaction exists." : "Onile has spoken. Verify for yourself."}</p>
+      <p className="settlement-copy">{presentation.confirmation}</p>
+      <div className="result-grid">
+        <div className="result-panel">
+          <div className="panel-heading"><span>The game</span><span>{isDemo ? "Preview" : "X Layer"}</span></div>
+          <div className="reveal-row"><span>Game</span><b>{game.title}</b></div>
+          <div className="reveal-row"><span>Challenge</span><b>{result?.matchId ? challengeRef(result.matchId) : "Preview"}</b></div>
+          {result?.reason && <div className="reveal-row"><span>Reason</span><b>{result.reason}</b></div>}
+          {result?.resolution === "settled" || isDemo ? (
+            <>
+              {game.key !== "dice" && <div className="reveal-row"><span>Hidden number</span><b>{game.key === "exact" ? String(result?.target ?? "—") + " (range " + String(result?.rangeStart ?? "—") + "–" + String(result?.rangeStart ? result.rangeStart + 9 : "—") + ")" : result?.target ?? "—"}</b></div>}
+              {game.key === "dice" ? (
+                <>
+                  <div className="reveal-row"><span>Player A rolled</span><b>{result?.dieA ?? "—"}</b></div>
+                  <div className="reveal-row"><span>Player B rolled</span><b>{result?.dieB ?? "—"}</b></div>
+                </>
+              ) : (
+                <>
+                  <div className="reveal-row"><span>Player A chose</span><b>{choiceLabel(result?.choiceA)}</b></div>
+                  <div className="reveal-row"><span>Player B chose</span><b>{choiceLabel(result?.choiceB)}</b></div>
+                  {game.key === "closest" && result?.target !== undefined && (
+                    <>
+                      <div className="reveal-row"><span>Player A distance</span><b>{Math.abs((result.choiceA || 0) - result.target)}</b></div>
+                      <div className="reveal-row"><span>Player B distance</span><b>{Math.abs((result.choiceB || 0) - result.target)}</b></div>
+                    </>
+                  )}
+                </>
+              )}
+            </>
+          ) : <div className="reveal-row"><span>Game values</span><b>Not refereed</b></div>}
+        </div>
+        <div className="result-panel payout-panel">
+          <div className="panel-heading"><span>Prize</span><span>Demo credits</span></div>
+          <div className="payout-number">{value(presentation.amount)}<small>{presentation.amountLabel}</small></div>
+          <div className="reveal-row"><span>Total prize</span><b>{value(result?.pot)}</b></div>
+          <div className="reveal-row"><span>Player A received</span><b>{value(result?.payoutA)}</b></div>
+          <div className="reveal-row"><span>Player B received</span><b>{value(result?.payoutB)}</b></div>
+          <div className="reveal-row"><span>Onile's fee</span><b>{value(result?.commission)}</b></div>
+        </div>
+      </div>
+      <div className="results-actions">
+        <button className="primary-button" onClick={onRematch}>Play again <span>↗</span></button>
+        <button className="outline-button" onClick={onVerify} disabled={busy || isDemo || !canVerify}>{busy ? "Verifying…" : result?.verified ? "TapeOut verified" : canVerify ? "Verify result" : "Deadline result"}</button>
+        <button className="text-button" onClick={onHome}>Back to games</button>
+      </div>
+      {result?.verificationError && <p className="verification-error">{result.verificationError}</p>}
+      {result?.txHash && <a className="tx-link" href={explorerTx(result.txHash)} target="_blank" rel="noreferrer">View transaction on X Layer ↗</a>}
+      <details className="result-technical">
+        <summary>Verification details</summary>
+        <div className="reveal-row"><span>Player A wallet</span><b className="address-value">{result?.playerA || "Preview"}</b></div>
+        <div className="reveal-row"><span>Player B wallet</span><b className="address-value">{result?.playerB || "Preview"}</b></div>
+        <div className="reveal-row"><span>On-chain match ID</span><b>{result?.matchId?.toString() || "Not on-chain"}</b></div>
+        <div className="reveal-row"><span>Referee decision</span><b>{result?.outcome ?? 3}</b></div>
+        <div className="reveal-row"><span>Rule version</span><b>{result?.ruleVersion ?? "Not recorded"}</b></div>
+        <div className="reveal-row"><span>Processor</span><b className="address-value">{result?.processorAddress || tapeoutProcessor}</b></div>
+        <div className="reveal-row"><span>Circuits</span><b>#4 XOR · #1 AND · #2 OR · #3 NAND</b></div>
+        <div className="reveal-row"><span>Randomness evidence</span><b className="address-value">{result?.randomSeed || "Not recorded"}</b></div>
+        {result?.txHash && <div className="result-txid">Settlement TXID: <code>{result.txHash}</code></div>}
+        <button className="outline-button" onClick={onTransparency}>How verification works</button>
+      </details>
+    </section>
+  );
 }
 
 function TransparencyStepArt({ step }: { step: number }) {

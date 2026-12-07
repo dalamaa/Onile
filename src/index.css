@@ -276,6 +276,7 @@ h1, h2, h3, .brand, .game-title, .payout-number, .countdown-panel strong { font-
 .stamp-kicker, .stamp-code { color: #66351e; font-size: 13px; font-weight: 900; letter-spacing: 0; text-transform: none; }
 .stamp-code { margin-top: 7px; }
 .result-confirmation { margin: 0 0 22px; color: #8d211c; font-family: "Fredoka",sans-serif; font-size: 18px; }
+.settlement-copy { max-width: 40rem; margin: -8px auto 22px; color: #382218; font-size: 14px; line-height: 1.5; }
 .result-grid { gap: 15px; }
 .result-panel { padding: 20px; text-align: left; }
 .panel-heading { border-color: #d9aa79; color: var(--muted); font-size: 14px; font-weight: 900; letter-spacing: 0; text-transform: none; }
