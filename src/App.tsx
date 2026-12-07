@@ -10,6 +10,7 @@ import { GameCover, MascotArt, SceneArt } from "./ArcadeArt";
 import { challengeRef, parseChallengeRef } from "./lib/challengeRef";
 import { loadRevealSecret, saveRevealSecret } from "./lib/revealStore";
 import { InteractiveDemo } from "./InteractiveDemo";
+import { scrollToGameSelection } from "./lib/gameSelection";
 
 type Screen = "home" | "create" | "join" | "lobby" | "game" | "results" | "demo";
 type HistoryItem = { game: string; outcome: string; code: string; matchId?: bigint; txHash?: Hex; live?: boolean; active?: boolean };
@@ -835,7 +836,7 @@ function Home({ history, onCreate, onJoin, onDemo, onTransparency, onHistory, wa
         <h1>How's your luck today?</h1>
         <p className="hero-text"><span className="hero-lead">Forget who's better. Let's see who's luckier.</span><span className="hero-support">Quick games of luck for you and a friend.</span></p>
         <div className="hero-actions">
-          <div className="hero-cta-row"><button className="primary-button" onClick={() => onCreate("exact")}>Challenge a friend <span aria-hidden="true">↗</span></button><button className="primary-button demo-entry" onClick={onDemo}>Try a free demo <span aria-hidden="true">↗</span></button></div>
+          <div className="hero-cta-row"><button className="primary-button" onClick={scrollToGameSelection}>Challenge a friend <span aria-hidden="true">↗</span></button><button className="primary-button demo-entry" onClick={onDemo}>Try a free demo <span aria-hidden="true">↗</span></button></div>
           <div className="hero-cta-secondary"><button className="text-button" onClick={onJoin}>Join your friend</button><span className="demo-helper">No wallet needed for demo.</span></div>
         </div>
         <div className="proof-strip"><span><b>4</b> games &amp; counting</span><span><b>60s</b> countdown</span><span><b>5%</b> house fee</span></div>
@@ -844,7 +845,7 @@ function Home({ history, onCreate, onJoin, onDemo, onTransparency, onHistory, wa
       </div>
       <RotatingScenarios />
     </div>
-    <div className="section-heading"><div><span className="eyebrow">Pick your game</span><h2>Four games. One fair house.</h2></div><button className="outline-button" onClick={onTransparency}>How the referee works <span>+</span></button></div>
+    <div className="section-heading" id="game-selection"><div><span className="eyebrow">Pick your game</span><h2>Four games. One fair house.</h2></div><button className="outline-button" onClick={onTransparency}>How the referee works <span>+</span></button></div>
     <div className="game-grid">{games.map((game) => <button key={game.key} className={`game-card accent-${game.accent}`} onClick={() => onCreate(game.key)}><GameCover game={game.key} /><span className="game-title">{game.title}</span><span className="game-detail">{game.detail}</span><span className="card-arrow" aria-hidden="true">↗</span></button>)}</div>
     <div className="meet-onile"><div className="meet-portrait"><MascotArt /></div><div><span className="eyebrow">Meet Onile</span><h2>Friendly host. Strict referee.</h2><p>Luck decides. Onile enforces. He takes no sides and plays no games against you.</p><div className="meet-grid"><div><b>No favourites. No funny business.</b><span>Same rules for both friends.</span></div><div><b>No withdrawal brouhaha.</b><span>Confirmed winnings go straight to the winner's wallet.</span></div><div><b>No changing your story.</b><span>Once a choice is locked, it can't be switched.</span></div><div><b>No disappearing acts.</b><span>Missing a deadline can mean forfeiting your stake.</span></div><div><b>No hidden charges.</b><span>See the stake and fee before you play.</span></div><div><b>Don't just trust. Verify.</b><span>Inspect the result and its X Layer transaction.</span></div></div></div></div>
     <div className="history-row"><div><span className="eyebrow">recent rooms</span><h2>{history.length ? "Your paper trail." : "Nothing to hide."}</h2></div>{history.length ? <div className="history-list">{history.map((item, index) => item.live ? <button className="history-item" key={`${item.code}-${index}`} onClick={() => onHistory(item)}><span className="empty-dot" /><span><b>{item.game}</b><small>{item.code} · {item.outcome}</small></span></button> : <div className="history-item" key={`${item.code}-${index}`}><span className="empty-dot" /><span><b>{item.game}</b><small>{item.code} · {item.outcome}</small></span></div>)}</div> : <div className="empty-history"><span className="empty-dot" /><span>Your settled matches will show here.</span><button className="text-button" onClick={onJoin}>Enter a room</button></div>}</div>
